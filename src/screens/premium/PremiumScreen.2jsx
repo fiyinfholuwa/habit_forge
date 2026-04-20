@@ -1,0 +1,41 @@
+// src/screens/premium/PremiumScreen.jsx
+import { useNavigation } from '@react-navigation/native';
+import { useState } from 'react';
+import { Alert, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
+
+export default function PremiumScreen() {
+  const navigation = useNavigation();
+  const { colors } = useTheme();
+  const { upgradeToPremium } = useAuth();
+  const [selectedPlan, setSelectedPlan] = useState('monthly');
+
+  const plans = {
+    monthly: { name: 'Monthly', price: 9.99, period: 'month', savings: 0, features: ['Unlimited habits', 'Advanced analytics', 'Custom themes', 'Priority support'] },
+    yearly: { name: 'Yearly', price: 79.99, period: 'year', savings: 33, features: ['Unlimited habits', 'Advanced analytics', 'Custom themes', 'Priority support', 'Save 33%', 'Exclusive challenges', 'Monthly coaching call'] },
+    lifetime: { name: 'Lifetime', price: 199, period: 'lifetime', savings: 80, features: ['All features forever', 'Future updates free', 'Lifetime support', 'Exclusive badge', 'Name in credits'] },
+  };
+
+  const handleSubscribe = () => {
+    Alert.alert('Subscribe', `Subscribe to ${plans[selectedPlan].name} plan for $${plans[selectedPlan].price}?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Subscribe', onPress: async () => { const result = await upgradeToPremium(selectedPlan); if (result.success) Alert.alert('Success', 'Welcome to Premium!'); else Alert.alert('Error', result.error); } }]);
+  };
+
+  const FeatureItem = ({ feature }) => (<View style={styles.featureItem}><Text style={[styles.featureIcon, { color: colors.primary }]}>✓</Text><Text style={[styles.featureText, { color: colors.text }]}>{feature}</Text></View>);
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <View style={styles.header}><Text style={[styles.headerTitle, { color: colors.text }]}>Go Premium</Text><Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>Unlock all features and accelerate your journey</Text></View>
+        {Object.entries(plans).map(([key, plan]) => (<TouchableOpacity key={key} style={[styles.planCard, { backgroundColor: colors.card, borderColor: selectedPlan === key ? colors.primary : colors.border }, selectedPlan === key && styles.selectedPlan]} onPress={() => setSelectedPlan(key)}>{key === 'yearly' && (<View style={[styles.popularBadge, { backgroundColor: colors.primary }]}><Text style={styles.popularText}>Popular</Text></View>)}<Text style={[styles.planName, { color: colors.text }]}>{plan.name}</Text><Text style={[styles.planPrice, { color: colors.primary }]}>${plan.price}<Text style={[styles.planPeriod, { color: colors.textSecondary }]}>/{plan.period}</Text></Text>{plan.savings > 0 && (<Text style={[styles.savingsText, { color: colors.success }]}>Save {plan.savings}%</Text>)}<View style={styles.featuresList}>{plan.features.map((feature, idx) => (<FeatureItem key={idx} feature={feature} />))}</View></TouchableOpacity>))}
+        <TouchableOpacity style={[styles.subscribeButton, { backgroundColor: colors.primary }]} onPress={handleSubscribe}><Text style={styles.subscribeButtonText}>Subscribe Now</Text></TouchableOpacity>
+        <View style={styles.guaranteeContainer}><Text style={[styles.guaranteeText, { color: colors.textSecondary }]}>🔒 7-day money-back guarantee • Cancel anytime</Text></View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 }, header: { paddingHorizontal: 20, paddingTop: 60, paddingBottom: 30, alignItems: 'center' }, headerTitle: { fontSize: 32, fontWeight: '700', marginBottom: 12 }, headerSubtitle: { fontSize: 15, textAlign: 'center', lineHeight: 22 }, planCard: { marginHorizontal: 20, marginBottom: 16, padding: 20, borderRadius: 16, borderWidth: 2, position: 'relative' }, selectedPlan: { borderWidth: 3 }, popularBadge: { position: 'absolute', top: -12, right: 20, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 }, popularText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' }, planName: { fontSize: 24, fontWeight: '700', marginBottom: 8 }, planPrice: { fontSize: 32, fontWeight: '700', marginBottom: 4 }, planPeriod: { fontSize: 16, fontWeight: '400' }, savingsText: { fontSize: 14, fontWeight: '600', marginBottom: 16 }, featuresList: { gap: 8, marginTop: 8 }, featureItem: { flexDirection: 'row', alignItems: 'center', gap: 8 }, featureIcon: { fontSize: 16, fontWeight: 'bold' }, featureText: { fontSize: 14 }, subscribeButton: { marginHorizontal: 20, paddingVertical: 16, borderRadius: 12, alignItems: 'center', marginBottom: 16 }, subscribeButtonText: { color: '#FFFFFF', fontSize: 18, fontWeight: '600' }, guaranteeContainer: { alignItems: 'center', marginBottom: 30 }, guaranteeText: { fontSize: 12 },
+});
