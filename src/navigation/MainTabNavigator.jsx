@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
+    marginBottom: 4.5,
   },
   icon: {
     fontWeight: '600',

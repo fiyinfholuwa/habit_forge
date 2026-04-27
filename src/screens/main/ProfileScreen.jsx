@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Linking,
   Modal,
@@ -23,21 +24,51 @@ import { useTheme } from '../../context/ThemeContext';
 
 export default function ProfileScreen() {
   const navigation = useNavigation();
-  const { user, logout, upgradeToPremium, deleteAccount } = useAuth();
+  const { user, logout, deleteAccount } = useAuth();
   const { colors, isDarkMode, toggleTheme } = useTheme();
   const { points, level } = useHabits();
-  const { unreadCount } = useNotifications();
+  const { unreadCount, notifications, markAsRead } = useNotifications();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [expandedFaq, setExpandedFaq] = useState(null);
   
   // Modal states
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
+  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
+
+  const FAQ_DATA = [
+    {
+      id: 1,
+      question: "How to create a habit?",
+      answer: "Tap the '+' button on the home screen or go to 'New Quest' from the dashboard. Fill in the habit details including title, description, and XP value, then save to start tracking."
+    },
+    {
+      id: 2,
+      question: "How does XP work?",
+      answer: "You earn XP by completing habits. Each habit gives a set amount of XP. As you accumulate XP, your level increases, unlocking new achievements and rewards."
+    },
+    {
+      id: 3,
+      question: "Premium features explained",
+      answer: "Premium includes: unlimited habits, advanced analytics, custom themes, priority support, cloud backup, and exclusive achievements. Upgrade to get the most out of HabitForge!"
+    },
+    {
+      id: 4,
+      question: "How to add friends?",
+      answer: "Go to the Friends section from the profile menu. You can search for users by email or username and send friend requests to compete on leaderboards."
+    },
+    {
+      id: 5,
+      question: "Can I export my data?",
+      answer: "Yes! Premium users can export their habit data as CSV or JSON from Settings > Data Management."
+    }
+  ];
 
   const handleLogout = async () => {
     setShowLogoutModal(false);
@@ -79,10 +110,6 @@ export default function ProfileScreen() {
     }
   };
 
-  const handleUpgrade = () => { 
-    navigation.navigate('Premium'); 
-  };
-
   const handleEmailSupport = () => {
     Linking.openURL('mailto:support@habitforge.com');
     setShowSupportModal(false);
@@ -91,6 +118,15 @@ export default function ProfileScreen() {
   const handleWhatsAppSupport = () => {
     Linking.openURL('https://wa.me/1234567890?text=Hello%20I%20need%20help%20with%20HabitForge');
     setShowSupportModal(false);
+  };
+
+  const handleViewAllNotifications = () => {
+    setShowNotificationsModal(false);
+    navigation.navigate('Notifications');
+  };
+
+  const toggleFaq = (id) => {
+    setExpandedFaq(expandedFaq === id ? null : id);
   };
 
   const MenuItem = ({ icon, iconSet = 'Material', title, onPress, rightElement, badge, color, danger }) => {
@@ -120,6 +156,28 @@ export default function ProfileScreen() {
     );
   };
 
+  const FaqItem = ({ item }) => (
+    <View style={[styles.faqItem, { borderBottomColor: colors.border }]}>
+      <TouchableOpacity 
+        style={styles.faqQuestionContainer} 
+        onPress={() => toggleFaq(item.id)}
+        activeOpacity={0.7}
+      >
+        <Text style={[styles.faqQuestion, { color: colors.primary }]}>{item.question}</Text>
+        <MaterialCommunityIcons 
+          name={expandedFaq === item.id ? "chevron-up" : "chevron-down"} 
+          size={24} 
+          color={colors.primary} 
+        />
+      </TouchableOpacity>
+      {expandedFaq === item.id && (
+        <Text style={[styles.faqAnswer, { color: colors.textSecondary }]}>
+          {item.answer}
+        </Text>
+      )}
+    </View>
+  );
+
   const nextLevelXP = (level + 1) * 100;
   const currentLevelXP = level * 100;
   const xpProgress = ((points - currentLevelXP) / 100) * 100;
@@ -136,11 +194,8 @@ export default function ProfileScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Profile Card */}
-        <LinearGradient
-          colors={[colors.card, colors.card]}
-          style={styles.profileCard}
-        >
+        {/* Profile Card - Removed elevation for Android */}
+        <View style={[styles.profileCard, { backgroundColor: colors.card }]}>
           <View style={styles.avatarContainer}>
             <LinearGradient
               colors={[colors.primary, colors.primary + '80']}
@@ -192,27 +247,20 @@ export default function ProfileScreen() {
               <Text style={[styles.statValue, { color: colors.text }]}>{user?.streak || 0}</Text>
               <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Day Streak</Text>
             </View>
-            <View style={styles.statDivider} />
+            <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
             <View style={styles.statItem}>
               <MaterialCommunityIcons name="trophy" size={20} color="#FFD700" />
               <Text style={[styles.statValue, { color: colors.text }]}>{user?.achievements || 0}</Text>
               <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Achievements</Text>
             </View>
-            <View style={styles.statDivider} />
+            <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
             <View style={styles.statItem}>
               <MaterialCommunityIcons name="calendar-check" size={20} color="#4CAF50" />
               <Text style={[styles.statValue, { color: colors.text }]}>{user?.totalHabits || 0}</Text>
               <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Habits Created</Text>
             </View>
           </View>
-
-          {user?.plan !== 'premium' && (
-            <TouchableOpacity style={[styles.upgradeButton, { backgroundColor: '#FFD700' }]} onPress={handleUpgrade} activeOpacity={0.8}>
-              <MaterialCommunityIcons name="crown" size={20} color="#FFFFFF" />
-              <Text style={styles.upgradeButtonText}>Upgrade to Premium</Text>
-            </TouchableOpacity>
-          )}
-        </LinearGradient>
+        </View>
 
         {/* Preferences Section */}
         <View style={[styles.section, { backgroundColor: colors.card }]}>
@@ -248,15 +296,18 @@ export default function ProfileScreen() {
         <View style={[styles.section, { backgroundColor: colors.card }]}>
           <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Gaming</Text>
           <MenuItem icon="trophy" title="Leaderboard" onPress={() => navigation.navigate('Leaderboard')} />
-          {/* <MenuItem icon="gift" title="Rewards Store" onPress={() => navigation.navigate('Rewards')} /> */}
           <MenuItem icon="account-group" title="Friends" onPress={() => navigation.navigate('Friends')} />
-          <MenuItem icon="bell-ring" title="Notifications" onPress={() => navigation.navigate('Notifications')} badge={unreadCount > 0 ? unreadCount : null} />
+          <MenuItem 
+            icon="bell-ring" 
+            title="Notifications" 
+            onPress={() => setShowNotificationsModal(true)} 
+            badge={unreadCount > 0 ? unreadCount : null} 
+          />
         </View>
 
         {/* Account Section */}
         <View style={[styles.section, { backgroundColor: colors.card }]}>
           <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Account</Text>
-          {/* <MenuItem icon="account-edit" title="Edit Profile" onPress={() => navigation.navigate('EditProfile')} /> */}
           <MenuItem icon="shield-account" title="Privacy & Security" onPress={() => setShowPrivacyModal(true)} />
           <MenuItem icon="help-circle" title="Help & Support" onPress={() => setShowSupportModal(true)} />
           <MenuItem icon="file-document" title="Terms & Privacy" onPress={() => setShowTermsModal(true)} />
@@ -283,6 +334,76 @@ export default function ProfileScreen() {
           <Text style={[styles.buildText, { color: colors.textSecondary }]}>Build #420</Text>
         </View>
       </ScrollView>
+
+      {/* Notifications Modal */}
+      <Modal
+        animationType="slide"
+        transparent
+        visible={showNotificationsModal}
+        onRequestClose={() => setShowNotificationsModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
+            <View style={styles.modalHeader}>
+              <View style={styles.modalHeaderLeft}>
+                <MaterialCommunityIcons name="bell-ring" size={24} color={colors.primary} />
+                <Text style={[styles.modalTitle, { color: colors.text }]}>Notifications</Text>
+              </View>
+              <TouchableOpacity onPress={() => setShowNotificationsModal(false)}>
+                <MaterialCommunityIcons name="close" size={24} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            
+            <ScrollView style={styles.modalScroll}>
+              {notifications && notifications.length > 0 ? (
+                notifications.slice(0, 5).map((notification, index) => (
+                  <TouchableOpacity 
+                    key={notification.id || index}
+                    style={[styles.notificationItem, { borderBottomColor: colors.border }]}
+                    onPress={() => {
+                      markAsRead(notification.id);
+                      setShowNotificationsModal(false);
+                      if (notification.navigateTo) {
+                        navigation.navigate(notification.navigateTo);
+                      }
+                    }}
+                  >
+                    <View style={[styles.notificationIcon, { backgroundColor: colors.primary + '20' }]}>
+                      <MaterialCommunityIcons name={notification.icon || "bell"} size={20} color={colors.primary} />
+                    </View>
+                    <View style={styles.notificationContent}>
+                      <Text style={[styles.notificationTitle, { color: colors.text }]}>
+                        {notification.title || 'New Notification'}
+                      </Text>
+                      <Text style={[styles.notificationMessage, { color: colors.textSecondary }]}>
+                        {notification.message || 'You have a new notification'}
+                      </Text>
+                      <Text style={[styles.notificationTime, { color: colors.textSecondary }]}>
+                        {notification.time || 'Just now'}
+                      </Text>
+                    </View>
+                    {!notification.read && <View style={[styles.unreadDot, { backgroundColor: colors.primary }]} />}
+                  </TouchableOpacity>
+                ))
+              ) : (
+                <View style={styles.emptyNotifications}>
+                  <MaterialCommunityIcons name="bell-off-outline" size={48} color={colors.textSecondary} />
+                  <Text style={[styles.emptyNotificationsText, { color: colors.textSecondary }]}>
+                    No notifications yet
+                  </Text>
+                </View>
+              )}
+            </ScrollView>
+
+            <TouchableOpacity 
+              style={[styles.modalCloseButton, { backgroundColor: colors.primary }]}
+              onPress={handleViewAllNotifications}
+            >
+              <Text style={styles.modalCloseButtonText}>View All Notifications</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Privacy & Security Modal */}
       <Modal
@@ -349,7 +470,7 @@ export default function ProfileScreen() {
         </View>
       </Modal>
 
-      {/* Help & Support Modal */}
+      {/* Help & Support Modal with Collapsible FAQ */}
       <Modal
         animationType="slide"
         transparent
@@ -376,10 +497,7 @@ export default function ProfileScreen() {
               style={[styles.supportOption, { borderColor: colors.border }]}
               onPress={handleEmailSupport}
             >
-              <LinearGradient
-                colors={[colors.primary + '10', colors.primary + '05']}
-                style={styles.supportOptionGradient}
-              >
+              <View style={[styles.supportOptionGradient, { backgroundColor: colors.primary + '10' }]}>
                 <MaterialCommunityIcons name="email" size={32} color={colors.primary} />
                 <View style={styles.supportOptionText}>
                   <Text style={[styles.supportOptionTitle, { color: colors.text }]}>Email Support</Text>
@@ -388,17 +506,14 @@ export default function ProfileScreen() {
                   </Text>
                 </View>
                 <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary} />
-              </LinearGradient>
+              </View>
             </TouchableOpacity>
 
             <TouchableOpacity 
               style={[styles.supportOption, { borderColor: colors.border }]}
               onPress={handleWhatsAppSupport}
             >
-              <LinearGradient
-                colors={[colors.primary + '10', colors.primary + '05']}
-                style={styles.supportOptionGradient}
-              >
+              <View style={[styles.supportOptionGradient, { backgroundColor: colors.primary + '10' }]}>
                 <MaterialCommunityIcons name="whatsapp" size={32} color="#25D366" />
                 <View style={styles.supportOptionText}>
                   <Text style={[styles.supportOptionTitle, { color: colors.text }]}>WhatsApp Support</Text>
@@ -407,20 +522,14 @@ export default function ProfileScreen() {
                   </Text>
                 </View>
                 <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary} />
-              </LinearGradient>
+              </View>
             </TouchableOpacity>
 
             <View style={styles.faqSection}>
-              <Text style={[styles.faqTitle, { color: colors.text }]}>Quick Help</Text>
-              <TouchableOpacity style={styles.faqItem}>
-                <Text style={[styles.faqQuestion, { color: colors.primary }]}>How to create a habit?</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.faqItem}>
-                <Text style={[styles.faqQuestion, { color: colors.primary }]}>How does XP work?</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.faqItem}>
-                <Text style={[styles.faqQuestion, { color: colors.primary }]}>Premium features explained</Text>
-              </TouchableOpacity>
+              <Text style={[styles.faqTitle, { color: colors.text }]}>Frequently Asked Questions</Text>
+              {FAQ_DATA.map((faq) => (
+                <FaqItem key={faq.id} item={faq} />
+              ))}
             </View>
 
             <TouchableOpacity 
@@ -513,7 +622,7 @@ export default function ProfileScreen() {
         </View>
       </Modal>
 
-      {/* Delete Account Modal with Password */}
+      {/* Delete Account Modal */}
       <Modal
         animationType="slide"
         transparent
@@ -660,10 +769,10 @@ const styles = StyleSheet.create({
     borderRadius: 20, 
     alignItems: 'center',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
   },
   avatarContainer: {
     position: 'relative',
@@ -758,21 +867,7 @@ const styles = StyleSheet.create({
   },
   statDivider: { 
     width: 1, 
-    height: 40, 
-    backgroundColor: 'rgba(0,0,0,0.1)' 
-  },
-  upgradeButton: { 
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 20, 
-    paddingVertical: 12, 
-    borderRadius: 25,
-  },
-  upgradeButtonText: { 
-    color: '#FFFFFF', 
-    fontWeight: '700',
-    fontSize: 14,
+    height: 40 
   },
   section: { 
     marginHorizontal: 20, 
@@ -887,6 +982,49 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
+  // Notifications Modal
+  notificationItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    gap: 12,
+  },
+  notificationIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  notificationContent: {
+    flex: 1,
+  },
+  notificationTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  notificationMessage: {
+    fontSize: 12,
+    marginBottom: 2,
+  },
+  notificationTime: {
+    fontSize: 10,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  emptyNotifications: {
+    alignItems: 'center',
+    paddingVertical: 40,
+    gap: 12,
+  },
+  emptyNotificationsText: {
+    fontSize: 14,
+  },
   // Privacy Modal Styles
   privacySection: {
     marginBottom: 20,
@@ -939,11 +1077,24 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   faqItem: {
-    paddingVertical: 8,
+    borderBottomWidth: 1,
+  },
+  faqQuestionContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
   },
   faqQuestion: {
     fontSize: 14,
     fontWeight: '500',
+    flex: 1,
+    marginRight: 12,
+  },
+  faqAnswer: {
+    fontSize: 13,
+    lineHeight: 18,
+    paddingBottom: 12,
   },
   // Terms Modal Styles
   termsSection: {
@@ -968,7 +1119,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 20,
     padding: 16,
-    backgroundColor: 'rgba(244, 67, 54, 0.1)',
     borderRadius: 12,
   },
   deleteWarningTitle: {
